@@ -128,13 +128,11 @@ app.addContentTypeParser(
 );
 app.setErrorHandler((error: any, _req, res) => {
   if (!error.statusCode || error.statusCode >= 500) console.error(error);
-  res
-    .code(error.code === "ENOSPC" ? 507 : error.statusCode || 500)
-    .send({
-      error: error.statusCode
-        ? error.message
-        : "Storage or server error. Your transfer can be retried.",
-    });
+  res.code(error.code === "ENOSPC" ? 507 : error.statusCode || 500).send({
+    error: error.statusCode
+      ? error.message
+      : "Storage or server error. Your transfer can be retried.",
+  });
 });
 app.addHook("onRequest", async (r, res) => {
   res.headers({
@@ -155,10 +153,12 @@ app.addHook("onRequest", async (r, res) => {
 app.get("/health", async () => ({ ok: db.prepare("SELECT 1").get() != null }));
 app.get("/api/me", async (r) => {
   const s = statfsSync(dir);
+  // virtiofs reports a preferred I/O size much larger than its allocation unit.
+  const unit = (s as typeof s & { frsize?: number }).frsize || s.bsize;
   return {
     user: user(r),
-    free: s.bavail * s.bsize,
-    capacity: s.blocks * s.bsize,
+    free: s.bavail * unit,
+    capacity: s.blocks * unit,
     alias: process.env.CANONICAL_HOST ? "http://vocaroo" : "",
   };
 });
